@@ -1,0 +1,43 @@
+{
+  "name": "shopify-erp-reconcile-cli",
+  "version": "0.1.0",
+  "description": "Offline Shopify x ERP reconciliation CLI: order & inventory discrepancy detection with P1-P4 grading. 100% local, zero dependencies, Node >= 20.",
+  "type": "module",
+  "bin": {
+    "shopify-erp-reconcile": "bin/shopify-erp-reconcile.js"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "shopify",
+    "erp",
+    "reconciliation",
+    "orders",
+    "inventory",
+    "csv",
+    "cli"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/samlina-iit/shopify-erp-reconcile-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/samlina-iit/shopify-erp-reconcile-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/samlina-iit/shopify-erp-reconcile-cli/issues"
+  }
+}
