@@ -90,8 +90,8 @@ jobs:
 
 ## Online tools & custom development
 
-- Free online self-check (coming soon): <https://rockengineai.com/tools/reconcile>
-- 中文在线自检（即将上线）：<https://rockengineai.com/zh/tools/reconcile>
+- Free online self-check (live, runs 100% in browser): <https://rockengineai.com/tools/reconcile>
+- 中文在线自检（已上线，纯浏览器本地运行）：<https://rockengineai.com/zh/tools/reconcile>
 - Custom development consulting: <https://rockengineai.com/custom-dev> · 定制开发咨询：<https://rockengineai.com/zh/custom-dev>
 
 ## License
@@ -136,8 +136,8 @@ node bin/shopify-erp-reconcile.js \
 
 ## 在线工具与定制开发
 
-- 中文在线自检（即将上线）：<https://rockengineai.com/zh/tools/reconcile>
-- Free online self-check (coming soon): <https://rockengineai.com/tools/reconcile>
+- 中文在线自检（已上线，纯浏览器本地运行）：<https://rockengineai.com/zh/tools/reconcile>
+- Free online self-check (live, runs 100% in browser): <https://rockengineai.com/tools/reconcile>
 - 定制开发咨询：<https://rockengineai.com/zh/custom-dev> · <https://rockengineai.com/custom-dev>
 
 ## 许可
