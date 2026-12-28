@@ -14,7 +14,7 @@ export const ERP_FIELD_ALIASES = {
   status: ['status', '订单状态', '状态'],
   date: ['date', 'created_at', 'order_date', 'orderdate', '下单时间', '日期', '订单日期'],
   sku: ['sku', '商品编码', '货号', '款号'],
-  available: ['available', 'qty', 'quantity', '库存', '库存数量', '可用库存', '数量'],
+  available: ['available', 'on hand', 'onhand', 'qty', 'quantity', '库存', '库存数量', '可用库存', '数量'],
   inventoryItemId: ['inventory_item_id', 'inventoryitemid', '库存项目id', '库存项id'],
 };
 
@@ -119,7 +119,9 @@ export function mapErpHeaders(headers, fieldMap, { kind = 'orders' } = {}) {
     return { index: null, via: null };
   };
 
-  const required = kind === 'inventory' ? ['inventoryItemId', 'available'] : ['orderId', 'total'];
+  // Inventory rows need an available-quantity column plus at least one item
+  // key: either an inventory item id or a SKU (SKU-only ERP exports are valid).
+  const required = kind === 'inventory' ? ['available'] : ['orderId', 'total'];
   const mapping = {};
   const report = {};
   for (const canonical of Object.keys(ERP_FIELD_ALIASES)) {
@@ -129,16 +131,25 @@ export function mapErpHeaders(headers, fieldMap, { kind = 'orders' } = {}) {
   }
 
   const missing = required.filter((canonical) => mapping[canonical] === null);
+  if (kind === 'inventory' && mapping.inventoryItemId === null && mapping.sku === null) {
+    missing.push('inventoryItemId');
+  }
   if (missing.length > 0) {
+    const inventoryHint =
+      kind === 'inventory'
+        ? ' Inventory reconciliation needs an available-quantity column plus either a SKU or an inventory item id column.'
+        : '';
+    const inventoryHintZh =
+      kind === 'inventory' ? '库存对账需要「可用库存」列，以及「SKU」或「库存项目ID」列之一。' : '';
     throw new ReconcileValidationError(
-      `ERP CSV mapping failed: could not locate required column(s) ${missing.join(', ')}. Provide a "fieldMap" or rename the headers. Available headers: ${(headers || []).join(' | ')}`,
+      `ERP CSV mapping failed: could not locate required column(s) ${missing.join(', ')}.${inventoryHint} Provide a "fieldMap" or rename the headers. Available headers: ${(headers || []).join(' | ')}`,
       'ERP_MAPPING_FAILED',
       {
         missingFields: missing,
         headers,
         message: {
-          zh: `ERP 表头映射失败：未找到必需列（${missing.join('、')}）。请在 fieldMap 中指定列名，或调整表头。当前表头：${(headers || []).join(' | ')}`,
-          en: `ERP mapping failed: required column(s) not found (${missing.join(', ')}). Pass a fieldMap or adjust headers. Headers seen: ${(headers || []).join(' | ')}`,
+          zh: `ERP 表头映射失败：未找到必需列（${missing.join('、')}）。${inventoryHintZh}请在 fieldMap 中指定列名，或调整表头。当前表头：${(headers || []).join(' | ')}`,
+          en: `ERP mapping failed: required column(s) not found (${missing.join(', ')}).${inventoryHint} Pass a fieldMap or adjust headers. Headers seen: ${(headers || []).join(' | ')}`,
         },
       }
     );
@@ -309,17 +320,21 @@ export function adoptInventoryItemIds(shopifyEntries, erpRows) {
   };
   const erpSkuToId = buildSkuToId(erpRows, 'ERP 库存 CSV');
   const shopifySkuToId = buildSkuToId(shopifyEntries, 'Shopify 库存 CSV');
+  // A SKU present on both sides can still pair by SKU in reconcileInventory,
+  // so only warn when the other side has no such row at all.
+  const erpSkuSet = new Set(erpRows.map((r) => r.sku).filter(Boolean));
+  const shopifySkuSet = new Set(shopifyEntries.map((e) => e.sku).filter(Boolean));
   for (const entry of shopifyEntries) {
     if (entry.inventoryItemId) continue;
     const adopted = erpSkuToId.get(entry.sku);
     if (adopted) entry.inventoryItemId = adopted;
-    else warnings.push(`Shopify 库存行 SKU「${entry.sku}」无库存项目ID，且 ERP 侧无同 SKU 可配对，该行无法参与对账`);
+    else if (!erpSkuSet.has(entry.sku)) warnings.push(`Shopify 库存行 SKU「${entry.sku}」无库存项目ID，且 ERP 侧无同 SKU 可配对，该行无法参与对账`);
   }
   for (const row of erpRows) {
     if (row.inventoryItemId) continue;
     const adopted = shopifySkuToId.get(row.sku);
     if (adopted) row.inventoryItemId = adopted;
-    else warnings.push(`ERP 库存行 SKU「${row.sku}」无库存项目ID，且 Shopify 侧无同 SKU 可配对，该行无法参与对账`);
+    else if (!shopifySkuSet.has(row.sku)) warnings.push(`ERP 库存行 SKU「${row.sku}」无库存项目ID，且 Shopify 侧无同 SKU 可配对，该行无法参与对账`);
   }
   return warnings;
 }

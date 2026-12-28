@@ -198,4 +198,24 @@ describe('reconcileInventory', () => {
     assert.equal(counters.inventoryUnverifiable, 1);
     assert.equal(counters.inventoryErpRowsWithoutShopifyData, 0);
   });
+
+  it('pairs by SKU when the Shopify row has no inventory item id', () => {
+    const { items, counters } = reconcileInventory({
+      shopifyInventory: [shopifyInv({ inventoryItemId: '' })],
+      erpInventory: [erpInv()],
+    });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].type, 'INVENTORY_DRIFT');
+    assert.equal(items[0].orderKey, 'HOOD-BLK-M');
+    assert.equal(counters.inventoryUnverifiable, 0);
+  });
+
+  it('ID pairing still beats SKU pairing when both are present', () => {
+    const { items } = reconcileInventory({
+      shopifyInventory: [shopifyInv({ sku: 'DIFFERENT-SKU' })],
+      erpInventory: [erpInv({ inventoryItemId: '41575223456781', sku: 'HOOD-BLK-M' })],
+    });
+    assert.equal(items.length, 1);
+    assert.equal(items[0].orderKey, 'HOOD-BLK-M'); // matched by id, not by the differing SKU
+  });
 });

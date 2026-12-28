@@ -125,6 +125,21 @@ describe('shopify-erp-reconcile CLI (end-to-end)', () => {
     );
   });
 
+  it('reconciles SKU-only inventory exports (zh ERP headers + English On hand)', () => {
+    const shopifyInv = writeFile('sku-only-shopify.csv', ['SKU,On hand', 'HOOD-BLK-M,118', 'HOOD-BLK-L,86'].join('\n'));
+    const erpInv = writeFile('sku-only-erp.csv', ['SKU,可用库存', 'HOOD-BLK-M,120', 'HOOD-BLK-L,86'].join('\n'));
+    const outDir = path.join(workDir, 'out-sku-only');
+    execFileSync(
+      process.execPath,
+      [BIN, '--shopify-inventory', shopifyInv, '--erp-inventory', erpInv, '--out', outDir],
+      { encoding: 'utf8' }
+    );
+    const csv = fs.readFileSync(path.join(outDir, 'reconcile-diff-details.csv'), 'utf8');
+    assert.match(csv, /INVENTORY_DRIFT/);
+    assert.match(csv, /HOOD-BLK-M/); // oversell: ERP 120 vs Shopify 118
+    assert.doesNotMatch(csv, /HOOD-BLK-L/); // equal qty → no drift
+  });
+
   it('supports a JSON field-map for custom headers', () => {
     const shopifyCsv = writeFile(
       'custom-shopify.csv',

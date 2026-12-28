@@ -186,7 +186,13 @@ export function reconcileInventory({ shopifyInventory, erpInventory, qtyToleranc
 
   const matchedErpRows = new Set();
   for (const entry of shopifyInventory || []) {
-    const erpRow = erpByItemId.get(entry.inventoryItemId) || null;
+    // ID pairing wins; when it misses, fall back to the same-SKU ERP row,
+    // never re-matching a row already consumed by an earlier ID pairing.
+    let erpRow = erpByItemId.get(entry.inventoryItemId) || null;
+    if (!erpRow && entry.sku) {
+      const bySku = erpBySku.get(entry.sku);
+      if (bySku && !matchedErpRows.has(bySku)) erpRow = bySku;
+    }
     counters.inventoryItemsChecked += 1;
     if (!erpRow || erpRow.available === null || entry.available === null) {
       counters.inventoryUnverifiable += 1;
@@ -217,7 +223,9 @@ export function reconcileInventory({ shopifyInventory, erpInventory, qtyToleranc
     }
   }
 
-  counters.inventoryErpRowsWithoutShopifyData = Array.from(erpByItemId.values()).filter(
+  // Count unmatched ERP input rows as-is (deduped by identity) — not just
+  // erpByItemId, which would drop SKU-only ERP rows from the tally.
+  counters.inventoryErpRowsWithoutShopifyData = Array.from(new Set(erpInventory || [])).filter(
     (r) => !matchedErpRows.has(r)
   ).length;
 

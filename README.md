@@ -10,20 +10,18 @@ Offline reconciliation CLI for Shopify stores: diff your **Shopify order/invento
 
 ## Quick start
 
+The package is **not published to the npm registry yet** — run it from a git checkout (zero install, zero dependencies):
+
 ```bash
-# Run directly from a checkout (no install needed)
+git clone https://github.com/samlina-iit/shopify-erp-reconcile-cli.git
+cd shopify-erp-reconcile-cli
 node bin/shopify-erp-reconcile.js \
   --shopify-orders shopify-orders.csv \
   --erp-orders erp-orders.csv \
   --out ./reconcile-output
-
-# Or via npx / global install once published
-npx shopify-erp-reconcile-cli \
-  --shopify-orders shopify-orders.csv \
-  --erp-orders erp-orders.csv
-# npm install -g shopify-erp-reconcile-cli
-# shopify-erp-reconcile --shopify-orders ... --erp-orders ...
 ```
+
+> 尚未发布到 npm registry，暂勿使用 `npx shopify-erp-reconcile-cli` 或 `npm install -g shopify-erp-reconcile-cli`（都会失败）；请先用上面的 git clone 方式运行。
 
 Outputs in the chosen directory (default `./reconcile-output-<timestamp>/`):
 
@@ -67,7 +65,7 @@ Outputs in the chosen directory (default `./reconcile-output-<timestamp>/`):
 
 ## CI example (GitHub Actions)
 
-Add this to your own repo's workflow — the published package carries no CI of its own:
+Add this to your own repo's workflow. The package is not on npm yet, so the workflow checks out the repository and runs the bin script directly:
 
 ```yaml
 name: reconcile
@@ -80,8 +78,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install -g shopify-erp-reconcile-cli
-      - run: shopify-erp-reconcile --shopify-orders shopify-orders.csv --erp-orders erp-orders.csv --out ./out
+      - name: Run reconciliation
+        run: |
+          git clone https://github.com/samlina-iit/shopify-erp-reconcile-cli.git
+          node shopify-erp-reconcile-cli/bin/shopify-erp-reconcile.js \
+            --shopify-orders shopify-orders.csv --erp-orders erp-orders.csv --out ./out
       - uses: actions/upload-artifact@v4
         with:
           name: reconcile-report
@@ -106,8 +107,11 @@ Shopify 独立站 × ERP **离线对账 CLI**：在本机比对 Shopify 订单/�
 
 ## 快速开始
 
+**尚未发布到 npm registry**，请通过 git clone 直接运行（零安装、零依赖）：
+
 ```bash
-# 直接运行（无需安装）
+git clone https://github.com/samlina-iit/shopify-erp-reconcile-cli.git
+cd shopify-erp-reconcile-cli
 node bin/shopify-erp-reconcile.js \
   --shopify-orders shopify订单.csv \
   --erp-orders erp订单.csv \
@@ -118,6 +122,8 @@ node bin/shopify-erp-reconcile.js \
   --shopify-inventory shopify库存.csv \
   --erp-inventory erp库存.csv
 ```
+
+> 注意：`npx shopify-erp-reconcile-cli`、`npm install -g` 暂不可用（包未发布到 npm registry），请先使用上面的 git clone 方式。
 
 输出（默认 `./reconcile-output-<时间戳>/`）：`reconcile-diff-details.csv`（差异明细，含严重度、双边数值、差异值与双语建议动作）与 `reconcile-diff-report.md`（按 P1–P4 分组的中文分级报告与各类差异处理 SOP）。
 

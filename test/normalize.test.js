@@ -68,11 +68,45 @@ describe('mapErpHeaders', () => {
     );
   });
 
-  it('inventory kind requires inventoryItemId and available', () => {
+  it('inventory kind accepts SKU-only exports and requires one item key', () => {
+    // Pure-SKU ERP export: sku carries the key, inventoryItemId stays null.
+    const { mapping, required } = mapErpHeaders(['SKU', '可用库存'], null, { kind: 'inventory' });
+    assert.equal(mapping.sku, 0);
+    assert.equal(mapping.inventoryItemId, null);
+    assert.equal(mapping.available, 1);
+    assert.deepEqual(required, ['available']);
+
+    // available stays required: a lone SKU column must keep failing.
     assert.throws(
       () => mapErpHeaders(['SKU'], null, { kind: 'inventory' }),
-      (err) => err.code === 'ERP_MAPPING_FAILED' && err.extra.missingFields.includes('inventoryItemId')
+      (err) => err.code === 'ERP_MAPPING_FAILED' && err.extra.missingFields.includes('available')
     );
+
+    // No item key at all (neither id nor SKU): clear bilingual guidance.
+    assert.throws(
+      () => mapErpHeaders(['可用库存'], null, { kind: 'inventory' }),
+      (err) =>
+        err.code === 'ERP_MAPPING_FAILED' &&
+        err.extra.missingFields.includes('inventoryItemId') &&
+        /SKU/.test(err.extra.message.zh)
+    );
+  });
+
+  it('resolves the English ERP header "On hand" for available qty', () => {
+    const { mapping } = mapErpHeaders(['SKU', 'On hand'], null, { kind: 'inventory' });
+    assert.equal(mapping.sku, 0);
+    assert.equal(mapping.inventoryItemId, null);
+    assert.equal(mapping.available, 1);
+    const compact = mapErpHeaders(['SKU', 'ONHAND'], null, { kind: 'inventory' });
+    assert.equal(compact.mapping.available, 1);
+  });
+
+  it('explicit fieldMap wins over alias scanning for inventory keys', () => {
+    const headers = ['SKU', '库存项目ID', '可用库存'];
+    const { mapping, report } = mapErpHeaders(headers, { inventoryItemId: '库存项目ID' }, { kind: 'inventory' });
+    assert.equal(mapping.inventoryItemId, 1);
+    assert.equal(report.inventoryItemId.via, 'fieldMap');
+    assert.equal(mapping.sku, 0);
   });
 });
 
@@ -112,6 +146,14 @@ describe('normalizeErpInventoryRows', () => {
     assert.equal(rows[0].available, 120);
     assert.equal(rows[0].inventoryItemId, '41575223456781');
     assert.equal(rows[1].sku, 'MUG-WHITE');
+  });
+
+  it('SKU-only ERP inventory export normalizes with an empty item id', () => {
+    const rows = normalizeErpInventoryRows(['SKU', '可用库存'], [['HOOD-BLK-M', '120']], null);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].sku, 'HOOD-BLK-M');
+    assert.equal(rows[0].inventoryItemId, ''); // no fake id — SKU is the key
+    assert.equal(rows[0].available, 120);
   });
 });
 
@@ -174,5 +216,20 @@ describe('adoptInventoryItemIds', () => {
     const warnings = adoptInventoryItemIds(shopify, erp);
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /ORPHAN-1/);
+  });
+
+  it('does not warn when both sides carry the same SKU without ids (SKU pairing still works)', () => {
+    const shopify = [{ inventoryItemId: '', sku: 'HOOD-BLK-M', available: 118 }];
+    const erp = [{ inventoryItemId: '', sku: 'HOOD-BLK-M', available: 120 }];
+    const warnings = adoptInventoryItemIds(shopify, erp);
+    assert.equal(warnings.length, 0);
+  });
+
+  it('warns on both sides when there is no common key at all', () => {
+    const shopify = [{ inventoryItemId: '', sku: 'A-1', available: 5 }];
+    const erp = [{ inventoryItemId: '9001', sku: '', available: 5 }];
+    const warnings = adoptInventoryItemIds(shopify, erp);
+    assert.equal(warnings.length, 1); // Shopify row has no same-SKU ERP counterpart
+    assert.match(warnings[0], /A-1/);
   });
 });
